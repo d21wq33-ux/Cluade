@@ -36,3 +36,31 @@ test('LIMS 목록 읽기', () => {
   assert.equal(parseList('a\tb').error, true);
 });
 test('파일명', () => assert.equal(fileName(R), 'Q24-001 Edetate Disodium BCO-0118_24'));
+
+// 시험조회 화면의 열 순서를 따른 가상 데이터
+const GRID = [
+  ['1', '', '원료', '시험용 가스', 'A1-5', '', '가상상사', '가상팀', '', '2030-01-05', 'RRM-3001-004', '홍길동', 'TRM-3001-020', '결과입력', ''],
+  ['2', '', '원료', 'Sample Salt(Cos)', 'RR01', 'AB123456', 'Maker', '가상팀', '2170001', '2030-01-04', 'RPM-3001-003', '', 'TRM-3001-019', '담당자배정', ''],
+  ['3', '', '원료', 'Sample Salt(Cos)', 'RR02', 'AB123456', 'Maker', '가상팀', '2170000', '2030-01-04', 'RPM-3001-002', '', '', '시험취소', ''],
+];
+const SALT = {request: 'RPM-3001-003', item: 'Sample Salt(Cos)', batch: 'AB123456'};
+test('머리글 없는 LIMS 표', () => {
+  const forms = {
+    탭: GRID.map(r => r.join('\t')).join('\n'),
+    '체크박스 칸 없음': GRID.map(r => r.filter((_, i) => i !== 1).join('\t')).join('\r\n'),
+    '칸마다 줄바꿈': GRID.map(r => r.join('\n')).join('\n'),
+    '빈칸 사라짐': GRID.map(r => r.filter(Boolean).join('\n')).join('\n'),
+  };
+  for (const [name, text] of Object.entries(forms)) {
+    const got = parseList(text);
+    assert.deepEqual(got.records, [SALT], name);
+    assert.deepEqual([got.skipped, got.cancelled, got.error], [1, 1, false], name);
+  }
+});
+test('머리글이 있는 LIMS 엑셀', () => {
+  const head = 'No.\t\t품목유형\t품목명\t제조번호\t공급사 Batch No\t제조처\t의뢰부서\tSAP 의뢰번호\t의뢰일자\t의뢰번호\t검체채취자명\t시험번호\t시험상태\t시험결과\n';
+  assert.deepEqual(parseList(head + GRID.map(r => r.join('\t')).join('\n')).records, [SALT]);
+});
+test('열 순서가 다르면 엉뚱한 값을 쓰지 않음', () => {
+  assert.equal(parseList(GRID.map(r => [...r.slice(0, 5), ...r.slice(6)].join('\t')).join('\n')).records.length, 0);
+});

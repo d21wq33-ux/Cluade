@@ -11,15 +11,16 @@
 
   // ── LIMS 목록 ──
   function readList() {
-    const {records: got, skipped, error} = parseList($('list').value);
+    const {records: got, skipped, cancelled, error} = parseList($('list').value);
     records = got;
     const state = $('listState');
     state.classList.toggle('warn', error || skipped > 0);
     state.textContent = error
-      ? '머리글을 찾지 못했습니다. 의뢰번호, 품목명, 공급사 Batch번호 머리글이 있는 줄까지 복사하세요.'
-      : !got.length && !skipped ? '목록 없이 COA만 올려도 Batch번호를 찾아줍니다.'
+      ? '의뢰를 읽지 못했습니다. LIMS의 엑셀 버튼으로 받은 파일에서 머리글까지 복사해 붙여넣으세요.'
+      : !got.length ? '목록 없이 COA만 올려도 Batch번호를 찾아줍니다.'
       : `의뢰 ${got.length}건을 읽었습니다. LIMS 화면의 건수와 비교하세요.`
-        + (skipped ? ` 값이 비었거나 잘린 ${skipped}줄은 제외했습니다.` : '');
+        + (skipped ? ` 공급사 Batch번호가 없거나 값을 확인하지 못한 ${skipped}건은 제외했습니다.` : '')
+        + (cancelled ? ` 시험취소 ${cancelled}건도 제외했습니다.` : '');
     jobs.filter(j => j.lines && !j.edited).forEach(judge);
     warnDuplicates();
   }

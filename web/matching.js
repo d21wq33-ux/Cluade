@@ -65,24 +65,56 @@
     return '';
   }
 
+  const clean = c => c.trim().replace(/^"|"$/g, '').trim();
+  const CANCELLED = '시험취소';
+
+  // 머리글이 있으면 머리글 이름으로 열을 찾는다.
+  function byHeader(rows) {
+    const norm = c => c.toLowerCase().replace(/[\s.()_\-*:▲▼]/g, '');
+    for (let i = 0; i < rows.length; i++) {
+      const at = {};
+      for (const k in COLUMNS) at[k] = rows[i].findIndex(c => COLUMNS[k].includes(norm(c)));
+      if (Object.values(at).some(n => n < 0)) continue;
+      const status = rows[i].findIndex(c => norm(c) === '시험상태');
+      return rows.slice(i + 1).filter(r => r.some(Boolean)).map(r => ({
+        request: r[at.request] || '', item: r[at.item] || '', batch: r[at.batch] || '',
+        cancelled: r[status] === CANCELLED}));
+    }
+    return null;
+  }
+
+  // 머리글이 없으면 LIMS 시험조회 화면의 열 순서로 읽는다.
+  // 품목유형, 품목명, 제조번호, 공급사 Batch No, 제조처, 의뢰부서, SAP 의뢰번호, 의뢰일자, 의뢰번호
+  function byPosition(cells, blanksKept) {
+    const isRequest = i => /^[A-Z]{2,4}-\d{4}-\d{3,}$/.test(cells[i]) && /^\d{4}-\d{2}-\d{2}$/.test(cells[i - 1] || '');
+    const at = cells.map((_, i) => i).filter(isRequest);
+    return at.map((i, n) => {
+      const sap = cells[i - 2] || '';
+      const fits = i >= 8 && /^[가-힣 ]+$/.test(cells[i - 8]) && (/^\d+$/.test(sap) || (blanksKept && !sap));
+      return {request: cells[i], item: fits ? cells[i - 7] : '', batch: fits ? cells[i - 5] : '',
+        fits, cancelled: cells.slice(i + 1, at[n + 1]).includes(CANCELLED)};
+    });
+  }
+
   function parseList(text) {
-    const rows = text.split(/\r?\n/).filter(l => l.trim()).map(l => l.split('\t').map(c => c.trim().replace(/^"|"$/g, '')));
-    const norm = s => s.toLowerCase().replace(/[\s.()_\-*:▲▼]/g, '');
-    let head = null, at = -1;
-    for (let i = 0; i < rows.length && !head; i++) {
-      const found = {};
-      for (const k in COLUMNS) found[k] = rows[i].findIndex(c => COLUMNS[k].includes(norm(c)));
-      if (Object.values(found).every(n => n >= 0)) { head = found; at = i; }
+    const rows = text.split(/\r?\n/).map(l => l.split('\t').map(clean));
+    let found = byHeader(rows);
+    if (!found) {
+      const cells = rows.flat();
+      const tries = [byPosition(cells, true), byPosition(cells.filter(Boolean), false)];
+      const fit = t => t.filter(r => r.fits).length;
+      found = fit(tries[1]) > fit(tries[0]) ? tries[1] : tries[0];
     }
-    if (!head) return {records: [], skipped: 0, rows, error: rows.length > 0};
     const seen = new Map();
-    let skipped = 0;
-    for (const row of rows.slice(at + 1)) {
-      const r = {request: row[head.request] || '', item: row[head.item] || '', batch: row[head.batch] || ''};
-      if (!r.request || !r.item || !squash(r.batch) || /(\.\.\.|…)$/.test(r.batch)) { skipped++; continue; }
-      seen.set(JSON.stringify(r), r);
+    let skipped = 0, cancelled = 0;
+    for (const {request, item, batch, cancelled: off} of found) {
+      const r = {request, item, batch};
+      if (off) cancelled++;
+      else if (!request || !item || !squash(batch) || /(\.\.\.|…)$/.test(batch)) skipped++;
+      else seen.set(JSON.stringify(r), r);
     }
-    return {records: [...seen.values()], skipped, rows, error: false};
+    const records = [...seen.values()];
+    return {records, skipped, cancelled, error: !!text.trim() && !records.length};
   }
 
   const fileName = r => [r.request, r.item, r.batch].map(s => s.trim()).join(' ')
