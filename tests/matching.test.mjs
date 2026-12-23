@@ -1,0 +1,38 @@
+// 실행: node --test tests/matching.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../web/matching.js';
+const {normalize, batchFound, decide, guessBatch, parseList, fileName} = Matching;
+const R = {request: 'Q24-001', item: 'Edetate Disodium', batch: 'BCO-0118/24'};
+const found = (b, ...lines) => batchFound(b, lines.map(normalize));
+
+test('정확히 같은 Batch번호만 일치', () => {
+  for (const l of ['Batch No.: BCO-0118/24', 'bco - 0118/24', 'Lot BCO–0118/24.']) assert.ok(found(R.batch, l), l);
+  for (const l of ['Lot 1234567-1', 'Lot 91234567', 'Lot A-1234567', 'Lot 123456.7']) assert.ok(!found('1234567', l), l);
+});
+test('짧은 번호는 Lot 표기가 필요', () => {
+  assert.ok(!found('2024', 'Date 2024'));
+  assert.ok(found('2024', 'Lot No.', '2024'));
+  assert.ok(!found('-', 'Lot -'));
+});
+test('불확실하면 자동으로 정하지 않음', () => {
+  assert.equal(decide(['Batch BCO-01I8/24'], [R]).record, null);
+  assert.deepEqual(decide(['Batch BCO-01I8/24'], [R]).near, [R]);
+  const again = {...R, request: 'Q24-009'}, other = {...R, request: 'Q24-002', item: 'Sodium Chloride'};
+  assert.equal(decide(['Edetate Disodium', 'Batch BCO-0118/24'], [R, again]).record, null);
+  assert.equal(decide(['Edetate Disodium', 'Batch BCO-0118/24'], [R, other]).record, R);
+  assert.equal(decide(['Batch BCO-0118/24'], [R, {...R, batch: 'BCO-01I8/24'}]).record, null);
+  assert.equal(decide(['Batch BCO-0118/24'], [{...R, item: '염화나트륨'}]).sure, false);
+});
+test('Batch번호 추정', () => {
+  assert.equal(guessBatch(['Batch size: 500 kg', 'Batch No.: NC2409077 Mfg 2024']), 'NC2409077');
+  assert.equal(guessBatch(['Lot Number', 'TH-55-0091']), 'TH-55-0091');
+  assert.equal(guessBatch(['No number here']), '');
+});
+test('LIMS 목록 읽기', () => {
+  const got = parseList('조회 결과\nNo\t의뢰번호\t품목명\t공급사 Batch번호\n1\tQ24-001\tEdetate Disodium\tBCO-0118/24\n2\tQ24-002\t염화나트륨\t\n3\tQ3\tX\tABC...');
+  assert.deepEqual(got.records, [R]);
+  assert.equal(got.skipped, 2);
+  assert.equal(parseList('a\tb').error, true);
+});
+test('파일명', () => assert.equal(fileName(R), 'Q24-001 Edetate Disodium BCO-0118_24'));
