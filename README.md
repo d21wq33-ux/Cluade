@@ -4,7 +4,7 @@
 
 ## 설치 (처음 한 번)
 
-1. Windows PC에 64비트 Python(3.11~3.14)을 설치합니다.
+1. Windows PC에 64비트 Python 3.14를 설치합니다(3.11~3.14 가능, 3.15는 아직 불가).
 2. `setup.bat`을 실행합니다. 이때만 인터넷(pypi.org)이 필요합니다.
 3. `config.json`의 `lims_url`에 LIMS 주소를 넣습니다.
 4. `columns`의 이름이 LIMS 목록의 머리글과 다르면 화면 글자대로 추가합니다.
