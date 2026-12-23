@@ -1,0 +1,4 @@
+playwright==1.66.1
+pypdfium2==5.16.0
+rapidocr==3.10.1
+onnxruntime==1.32.0

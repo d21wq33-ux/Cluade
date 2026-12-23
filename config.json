@@ -1,0 +1,10 @@
+{
+  "scan_folder": "C:\\Scan test",
+  "lims_url": "",
+  "browser": "msedge",
+  "columns": {
+    "request_no": ["의뢰번호", "시험의뢰번호"],
+    "item_name": ["품목명", "원료명", "자재명"],
+    "batch_no": ["공급사Batch번호", "공급사 Batch No", "공급사배치번호", "공급사제조번호", "공급사Lot번호"]
+  }
+}
